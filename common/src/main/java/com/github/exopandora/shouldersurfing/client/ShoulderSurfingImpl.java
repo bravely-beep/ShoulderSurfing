@@ -10,6 +10,7 @@ import com.github.exopandora.shouldersurfing.api.model.PickContext;
 import com.github.exopandora.shouldersurfing.api.model.PickVector;
 import com.github.exopandora.shouldersurfing.api.util.EntityHelper;
 import com.github.exopandora.shouldersurfing.compat.SableCompat;
+import com.github.exopandora.shouldersurfing.compat.SableLevelProjection;
 import com.github.exopandora.shouldersurfing.config.Config;
 import com.github.exopandora.shouldersurfing.mixinducks.OptionsDuck;
 import com.github.exopandora.shouldersurfing.plugin.ShoulderSurfingRegistrar;
@@ -20,6 +21,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class ShoulderSurfingImpl implements IShoulderSurfing
 {
@@ -133,7 +135,10 @@ public class ShoulderSurfingImpl implements IShoulderSurfing
 		this.playerXRotO = player.getXRot();
 		this.playerYRotO = player.getYRot();
 		this.updatePlayerRotations = true;
-		EntityHelper.lookAtTarget(player, hitResult.getLocation());
+		// Sable returns sub-level hits in plot/logical space; project to where the block is drawn so
+		// the player turns toward the visible block rather than the contraption's logical location.
+		Vec3 target = SableLevelProjection.toRenderedWorld(player.level(), hitResult.getLocation());
+		EntityHelper.lookAtTarget(player, target);
 		this.camera.setLastMovedYRot(player.getYRot());
 	}
 	

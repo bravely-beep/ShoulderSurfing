@@ -9,10 +9,12 @@ import com.github.exopandora.shouldersurfing.api.model.Perspective;
 import com.github.exopandora.shouldersurfing.api.model.PickContext;
 import com.github.exopandora.shouldersurfing.api.model.PickVector;
 import com.github.exopandora.shouldersurfing.api.util.EntityHelper;
+import com.github.exopandora.shouldersurfing.compat.SableCompat;
 import com.github.exopandora.shouldersurfing.config.Config;
 import com.github.exopandora.shouldersurfing.mixinducks.OptionsDuck;
 import com.github.exopandora.shouldersurfing.plugin.ShoulderSurfingRegistrar;
 import net.minecraft.client.Camera;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
@@ -234,6 +236,34 @@ public class ShoulderSurfingImpl implements IShoulderSurfing
 	public void togglePerspective()
 	{
 		Minecraft minecraft = Minecraft.getInstance();
+		
+		// When seated on a Sable / Create Aeronautics sub-level, splice the two contraption views
+		// into the cycle directly after the shoulder-surfing view, then resume the normal cycle.
+		// The rest of Shoulder Surfing's cycle (and the per-perspective enabled toggles) is left
+		// untouched, so nothing regresses when no contraption is involved (Fixes #424).
+		if(SableCompat.isRidingSubLevel(minecraft.getCameraEntity()))
+		{
+			CameraType currentType = minecraft.options.getCameraType();
+			
+			if(currentType == SableCompat.subLevelView())
+			{
+				this.enterSableView(minecraft, SableCompat.subLevelViewUnlocked());
+				return;
+			}
+			else if(currentType == SableCompat.subLevelViewUnlocked())
+			{
+				// Leave the contraption views and resume the cycle from wherever it goes after
+				// the shoulder-surfing view.
+				this.changeToManagedPerspective(minecraft, Perspective.SHOULDER_SURFING.next(Config.CLIENT));
+				return;
+			}
+			else if(this.isShoulderSurfing)
+			{
+				this.enterSableView(minecraft, SableCompat.subLevelView());
+				return;
+			}
+		}
+		
 		Perspective current = Perspective.current();
 		Perspective next = current.next(Config.CLIENT);
 		
@@ -249,6 +279,51 @@ public class ShoulderSurfingImpl implements IShoulderSurfing
 		{
 			Config.CLIENT.setDefaultPerspective(next);
 		}
+	}
+	
+	private void changeToManagedPerspective(Minecraft minecraft, Perspective next)
+	{
+		boolean wasFirstPerson = minecraft.options.getCameraType().isFirstPerson();
+		this.changePerspective(next);
+		boolean isFirstPerson = next.getCameraType().isFirstPerson();
+		
+		if(wasFirstPerson != isFirstPerson)
+		{
+			minecraft.gameRenderer.checkEntityPostEffect(isFirstPerson ? minecraft.getCameraEntity() : null);
+		}
+		
+		if(Config.CLIENT.doRememberLastPerspective())
+		{
+			Config.CLIENT.setDefaultPerspective(next);
+		}
+	}
+	
+	private void enterSableView(Minecraft minecraft, CameraType cameraType)
+	{
+		LocalPlayer player = minecraft.player;
+		Entity cameraEntity = minecraft.getCameraEntity();
+		boolean wasFirstPerson = minecraft.options.getCameraType().isFirstPerson();
+		
+		if(this.isShoulderSurfing && player != null && cameraEntity == player)
+		{
+			this.lookAtCrosshairTargetInternal();
+		}
+		
+		this.isShoulderSurfing = false;
+		((OptionsDuck) minecraft.options).shouldersurfing$setCameraTypeDirect(cameraType);
+		
+		if(minecraft.level != null)
+		{
+			minecraft.levelRenderer.needsUpdate();
+		}
+		
+		if(wasFirstPerson != cameraType.isFirstPerson())
+		{
+			minecraft.gameRenderer.checkEntityPostEffect(cameraType.isFirstPerson() ? minecraft.getCameraEntity() : null);
+		}
+		
+		// Replicate the entry state Sable would have set via Minecraft#handleKeybinds.
+		SableCompat.applyEnterEffects(minecraft, cameraType);
 	}
 	
 	public void toggleCameraCoupling()

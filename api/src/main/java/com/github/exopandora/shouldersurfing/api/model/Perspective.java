@@ -94,6 +94,10 @@ public enum Perspective
 			case FIRST_PERSON -> Perspective.FIRST_PERSON;
 			case THIRD_PERSON_BACK -> shoulderSurfing ? Perspective.SHOULDER_SURFING : Perspective.THIRD_PERSON_BACK;
 			case THIRD_PERSON_FRONT -> Perspective.THIRD_PERSON_FRONT;
+			// Camera types added by other mods at runtime (Sable / Create Aeronautics contraption
+			// views). Map to a neutral perspective so Perspective.current() never throws and
+			// Shoulder Surfing stands down while such a view is active.
+			default -> Perspective.THIRD_PERSON_BACK;
 		};
 	}
 	

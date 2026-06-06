@@ -87,7 +87,14 @@ public abstract class MixinCamera implements CameraDuck
 			this.move((float) -cameraOffset.z(), (float) cameraOffset.y(), (float) -cameraOffset.x());
 			Vec2f sway = camera.calcSway(cameraEntity, partialTick);
 			this.zRot = sway.y();
-			this.setRotation(this.yRot, this.xRot + sway.x());
+			// Recompute Shoulder Surfing's intended rotation instead of reading back
+			// this.yRot / this.xRot. Other camera mixins (e.g. Sable / Create Aeronautics
+			// physics contraptions) wrap setRotation(FFF) and overwrite these fields with
+			// world-space euler angles that already include the sub-level orientation.
+			// Reusing them here fed those combined angles back into a second setRotation,
+			// causing the sub-level orientation to be applied twice (Fixes #423).
+			Vec2f rotations = camera.calcRotations(cameraEntity, partialTick);
+			this.setRotation(rotations.y(), rotations.x() + sway.x());
 		}
 		else
 		{
